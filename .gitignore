@@ -1,0 +1,23 @@
+# Secrets and live credentials - never commit these.
+.env
+
+# Machine-specific configuration (copy from config.toml.example).
+config.toml
+
+# Local CA bundle: machine-specific, and may contain a corporate root cert.
+.certs/
+
+# Disposable: scraped payloads and intermediate exports, all regenerable.
+.tmp/
+.cache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Claude Code local state
+.claude/

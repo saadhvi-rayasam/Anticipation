@@ -1,0 +1,154 @@
+
+# Anticipation - structural configuration.
+#
+# Copy to config.toml and edit. This file holds things that need structure:
+# coordinates, source URLs, scoring weights, keyword rules. Your likes,
+# dislikes and week-by-week decisions live in the Google Sheet instead, so you
+# can change them without touching any file.
+#
+# These settings are read by the helper code in anticipation/; the scheduled
+# routines do not use this file.
+
+[run]
+timezone = "America/New_York"
+planning_weeks_ahead = 4
+# Weekday events starting before this local time are rejected outright.
+weekday_earliest_start = "18:30"
+# Weekend events may start at any time.
+# Free events are preferred. A paid option is only ever proposed when no good
+# free option exists, and never above this price.
+max_cost_usd = 20.0
+
+[llm]
+# The pipeline needs no model at all for tier-0 sources. This is only used to
+# read sources that publish no structured data (tier 1 in [[sources]] below).
+enabled = false
+model = "claude-haiku-5-5"
+# Hard cap. The run aborts rather than quietly exceeding it.
+max_calls_per_run = 0
+effort = "low"
+# Page text is stripped of boilerplate and truncated to this many characters
+# before being sent, which bounds the cost of any single call.
+max_chars_per_page = 40000
+
+# ---------------------------------------------------------------------------
+# Allowed areas. An event passes the geography filter if it falls within
+# radius_km of any anchor below. Anything else is rejected.
+# ---------------------------------------------------------------------------
+
+[[areas]]
+name = "Midtown Manhattan"
+lat = 40.7549
+lng = -73.9840
+radius_km = 3.0
+
+[[areas]]
+name = "Lower Manhattan"
+lat = 40.7128
+lng = -74.0060
+radius_km = 2.5
+
+[[areas]]
+name = "Downtown Brooklyn"
+lat = 40.6928
+lng = -73.9903
+radius_km = 2.0
+
+# ---------------------------------------------------------------------------
+# Ranking. Integer weights, summed. Ties break by date, then title, so the
+# ordering is total and reproducible.
+# ---------------------------------------------------------------------------
+
+[scoring]
+like_match = 10           # per matching "like" row in the Sheet
+inferred_match = 4        # per matching "inferred" row (a mild boost, never a filter)
+special_occasion = 6      # rare, seasonal or milestone
+novelty = 3               # a category not approved in the last 8 weeks
+travel_penalty_per_km = -0.4
+crowd_risk = -3           # source or keywords signal heavy crowds
+registration_risk = -4    # ticketed, RSVP, or residents-only
+
+# ---------------------------------------------------------------------------
+# Content rules. Applied to DISCOVERED EVENTS ONLY - never to the Places tab,
+# which is a list you curated yourself.
+# ---------------------------------------------------------------------------
+
+[exclude]
+# Any of these appearing in an event's title, categories or venue rejects it.
+keywords = [
+  "church", "cathedral", "chapel", "basilica", "parish", "diocese",
+  "synagogue", "mosque", "tabernacle", "congregation", "ministry",
+  "worship", "sermon", "vespers", "evensong", "liturgy", "mass",
+  "prayer", "gospel service", "carol service", "christmas service",
+]
+# Matched against the pipe-delimited taxonomy some feeds provide.
+categories = ["Religious", "Faith"]
+
+[crowd_risk_keywords]
+keywords = ["tree lighting", "ball drop", "parade", "fireworks", "times square"]
+
+# ---------------------------------------------------------------------------
+# Source registry. Tier 0 is parsed deterministically in code. Tier 1 has no
+# structured data and needs [llm] enabled, or a hand-written parser.
+#
+# free_policy:
+#   "field"        - the feed states it (schema.org isAccessibleForFree / offers)
+#   "assume_free"  - the source only ever lists free events
+#   "verify"       - unknown; the option is flagged as needing confirmation
+# ---------------------------------------------------------------------------
+
+[[sources]]
+id = "nyc_parks"
+tier = 0
+enabled = true
+parser = "socrata"
+url = "https://data.cityofnewyork.us/resource/w3wp-dpdi.json"
+params = { "$limit" = "1000" }
+free_policy = "assume_free"
+# Rolling 14-day window, so the event pool accumulates across runs.
+horizon_days = 14
+
+[[sources]]
+id = "clubfreetime_music"
+tier = 0
+enabled = true
+parser = "jsonld"
+url = "https://www.clubfreetime.com/new-york-city-nyc/free-classical-music-jazz-blues-concerts"
+free_policy = "field"
+horizon_days = 90
+
+[[sources]]
+id = "luma_nyc"
+tier = 0
+enabled = true
+parser = "jsonld"
+url = "https://lu.ma/nyc"
+free_policy = "verify"
+horizon_days = 60
+
+[[sources]]
+id = "eventbrite_nyc_free"
+tier = 0
+enabled = true
+parser = "jsonld"
+url = "https://www.eventbrite.com/d/ny--new-york/free--events/"
+free_policy = "assume_free"
+horizon_days = 60
+
+[[sources]]
+id = "nycforfree"
+tier = 1
+enabled = false
+parser = "llm"
+url = "https://www.nycforfree.co/holiday"
+free_policy = "assume_free"
+horizon_days = 60
+
+[[sources]]
+id = "hoboken_city"
+tier = 1
+enabled = false
+parser = "llm"
+url = "https://www.hobokennj.gov/events"
+free_policy = "verify"
+horizon_days = 60
